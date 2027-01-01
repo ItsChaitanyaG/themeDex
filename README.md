@@ -1,223 +1,95 @@
 # ThemeDex
 
-> AI-powered installation guide generator for Linux customization themes and configurations.
+> Beginner-friendly installation guides for Linux customization projects, generated from the repository itself.
 
-ThemeDex helps beginners install Linux customization projects such as **dotfiles, shell themes, cursor themes, terminal configurations, and other customization setups** hosted on GitHub.
+Paste a public GitHub URL for dotfiles, themes, icons, cursors or shell configs. ThemeDex reads the README and setup scripts, then writes a guide covering requirements, installation steps and common issues.
 
-Instead of trying to understand a project's README and installation scripts on their own, users can paste a public GitHub repository URL and ThemeDex generates a **beginner-friendly, step-by-step installation guide** with explanations and common problems they may encounter.
+## How it works
 
-## Why ThemeDex?
+1. The backend checks MongoDB for a guide generated in the last 7 days.
+2. If there is none, it fetches the README and file tree from GitHub.
+3. It fetches up to 5 shell scripts named in the README. If none are found, it looks for `install*.sh`, `setup*.sh` or `bootstrap*.sh`.
+4. The README and scripts are sent to an LLM (`openai/gpt-oss-120b` on Groq).
+5. The guide is saved and shown to the user.
 
-Linux customization projects often assume that users already understand Linux, shell commands, configuration files, and the project's installation process.
+## Tech stack
 
-A README might say:
+- **Frontend:** React, Vite, Tailwind CSS, React Markdown
+- **Backend:** Node.js, Express, MongoDB (Mongoose), Groq API, GitHub REST API
+
+## Getting started
+
+You need Node.js 20.19 or later (22.12 or later on Node 22), a MongoDB database, a [Groq API key](https://console.groq.com) and a GitHub token with read-only access to public repositories.
 
 ```bash
-./install.sh
+git clone https://github.com/ItsChaitanyaG/themeDex.git
+cd themeDex
 ```
-
-without explaining:
-
-* What the script does
-* What needs to be installed first
-* Where files will be placed
-* Which commands should be run
-* What to do if something goes wrong
-
-ThemeDex attempts to bridge this gap by analyzing the repository's available installation information and using an LLM to turn it into an easier-to-follow guide.
-
-## How It Works
-
-ThemeDex does not simply send the repository URL to an LLM and ask it to guess how the project works.
-
-Instead, it uses a small repository-analysis layer to provide the model with relevant information from the actual repository.
-
-### Current workflow
-
-```text
-GitHub Repository URL
-        │
-        ▼
-   Fetch README
-        │
-        ▼
-Check for referenced shell scripts
-        │
-        ├── No script found
-        │       │
-        │       ▼
-        │   README → LLM
-        │
-        └── Script referenced
-                │
-                ▼
-        Fetch repository file tree
-                │
-                ▼
-       Locate referenced script
-                │
-                ▼
-       Fetch script contents
-                │
-                ▼
-       README + Script → LLM
-                │
-                ▼
-      Beginner-friendly guide
-```
-
-When the README references an installation shell script, ThemeDex retrieves the relevant script from the repository and provides it alongside the README as context for guide generation.
-
-This gives the LLM access to the project's actual installation logic instead of relying entirely on assumptions.
-
-## Architecture
-
-ThemeDex currently consists of three main components:
-
-### Frontend
-
-Built with:
-
-* React
-* Vite
-* JavaScript
-* React Markdown
-
-The frontend accepts a GitHub repository URL and displays the generated installation guide.
 
 ### Backend
 
-Built with:
+Create `backend/.env`:
 
-* Node.js
-* Express.js
-* JavaScript
-* REST API
-* Groq API
-
-The backend handles requests from the frontend, coordinates repository analysis, constructs the LLM prompt, and returns the generated guide.
-
-### Repository Analyzer
-
-Built with:
-
-* Python
-* GitHub API
-
-The repository analyzer retrieves information from a GitHub repository.
-
-Its current purpose is to:
-
-1. Retrieve the repository README.
-2. Look for references to shell installation scripts.
-3. Retrieve the repository file tree when such a script is referenced.
-4. Locate the referenced script.
-5. Retrieve the script contents.
-6. Return the relevant repository information to the backend.
-
-## LLM Context Strategy
-
-One of the main design decisions in ThemeDex is to avoid giving the LLM incomplete information and asking it to fill in the gaps.
-
-For example, if a README references:
-
-```bash
-./install.sh
+```env
+PORT=5000
+MONGODB_URI=your_mongodb_connection_string
+CORS_ORIGIN=http://localhost:5173
+GROQ_API_KEY=your_groq_api_key
+GITHUB_TOKEN=your_github_token
 ```
 
-ThemeDex attempts to retrieve the actual `install.sh` file and provide it as context.
+`MONGODB_URI` must not end with `/` or include a query string, because the database name is appended to it.
 
-The generated guide is instructed to rely on information available in the repository rather than inventing installation commands or procedures.
-
-This is intended to reduce hallucinated installation instructions and make the generated guide more faithful to the original project.
-
-## Example Use Case
-
-A beginner finds a Linux customization project on GitHub but doesn't fully understand its installation instructions.
-
-Instead of manually figuring out the repository structure and installation script, they can:
-
-1. Copy the GitHub repository URL.
-2. Paste it into ThemeDex.
-3. Generate the guide.
-4. Follow the resulting steps.
-5. Use the troubleshooting information when they encounter common problems.
-
-## Tech Stack
+```bash
+cd backend
+npm install
+npm run dev
+```
 
 ### Frontend
 
-* React
-* Vite
-* JavaScript
-* React Markdown
+Create `frontend/.env`:
 
-### Backend
+```env
+VITE_BACKEND_API_URL=http://localhost:5000/api/v1
+```
 
-* Node.js
-* Express.js
-* Groq API
+In a second terminal, from the project root:
 
-### Repository Analysis
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-* Python
-* GitHub API
+Open http://localhost:5173.
 
-## Project Structure
+## API
+
+`POST /api/v1/themes/generateGuide`
+
+```json
+{ "githubUrl": "https://github.com/user/repository" }
+```
+
+The guide is returned as Markdown in the `data` field. Each IP is limited to 25 requests per 15 minutes.
+
+## Project structure
 
 ```text
 themeDex/
-├── backend/
-│   ├── src/
-│   ├── public/
-│   ├── .env.example
-│   ├── package.json
-│   └── package-lock.json
-│
-├── frontend/
-│   └── ...
-│
-└── repo-analyzer/
-    └── app/
-        └── ...
+├── backend/         Express API
+├── frontend/        React app
+└── repo-analyzer/   Python prototype, not used by the backend
 ```
 
-## Current Limitations
+## Limitations
 
-ThemeDex is currently an MVP.
-
-The repository-analysis logic primarily focuses on **shell installation scripts referenced by the project's README**.
-
-Projects that use other installation mechanisms or provide incomplete documentation may not be analyzed as thoroughly.
-
-ThemeDex also currently works with publicly accessible GitHub repositories.
-
-## Future Improvements
-
-Possible future improvements include:
-
-* Detecting more installation mechanisms beyond `.sh` files
-* Better identification of installation-related files
-* Improved handling of repositories with incomplete documentation
-* More detailed source/evidence references in generated guides
-* Better error handling and user feedback
-* Support for additional repository hosting platforms
-* Improved troubleshooting based on repository-specific information
-
-## Project Status
-
-ThemeDex is a personal project/MVP built to explore:
-
-* LLM-powered applications
-* Repository analysis
-* Retrieval of relevant context
-* Prompt engineering
-* Backend API design
-* AI-assisted documentation
-* Building beginner-focused developer tools
+- Only public GitHub repositories are supported.
+- Only `.sh` installers are analyzed.
+- Very large READMEs or scripts may exceed the model's limits.
+- Cached guides can be up to 7 days behind the repository.
 
 ## Disclaimer
 
-Generated guides should be treated as assistance rather than a guarantee that an installation is safe or appropriate for every system.
-
-Always review installation scripts and commands from repositories you do not trust before executing them on your machine.
+Guides are AI-generated and may be wrong. Warnings about harmful commands are not a security check. Review any script before running it.
