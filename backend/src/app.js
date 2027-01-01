@@ -25,4 +25,10 @@ import themeRoutes from "./routes/theme.routes.js";
 //routes decleration
 app.use("/api/v1/themes", themeRoutes);
 
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(err.statusCode || err.status || 500)
+    .json({ success: false, message: err.message });
+});
+
 export default app;

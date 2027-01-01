@@ -19,50 +19,17 @@ const analyse = async (owner, repo) => {
     scripts : [],
   }
 
-//   if (!readmeData) {
-//     const SCRIPT_RE = /(^|\/)(install|setup|bootstrap)[^/]*\.sh$/i;
-//
-//     const scriptItems = tree
-//       .filter((i) => i.type === "blob" && SCRIPT_RE.test(i.path) && (i.size ?? 0) < 100_000)
-//       .slice(0, 5);
-//
-//     if (!scriptItems) return fileData;
-//
-//     for (const item of scriptItems) {
-//       const content = await getFile(item.url);
-//       if (content) fileData.scripts.push({ "filePath": item.path, "content": content });
-//     }
-//
-//     return fileData;
-//   }
+  const mentioned = new Set(
+    (readmeData?.match(/[\w./-]+\.sh/g) ?? []).map((m) => m.replace(/^(\.\/|\/)+/, ""))
+  );
+  const SCRIPT_RE = /(^|\/)(install|setup|bootstrap)[^/]*\.sh$/i;
 
-  const matches = [...new Set(readmeData?.match(/[\w./-]+\.sh/g) ?? [])];
+  let items = tree.filter((i) => i.type === "blob" && mentioned.has(i.path));
+  if (!items.length) items = tree.filter((i) => i.type === "blob" && SCRIPT_RE.test(i.path));
 
-  if (matches.length === 0) {
-    // return fileData;
-    const SCRIPT_RE = /(^|\/)(install|setup|bootstrap)[^/]*\.sh$/i;
-
-    const scriptItems = tree
-      .filter((i) => i.type === "blob" && SCRIPT_RE.test(i.path) && (i.size ?? 0) < 100_000)
-      .slice(0, 5);
-
-    if (!scriptItems) return fileData;
-
-    for (const item of scriptItems) {
-      const content = await getFile(item.url);
-      if (content) fileData.scripts.push({ "filePath": item.path, "content": content });
-    }
-
-    return fileData;
-  }
-
-  for (const match of matches) {
-    for (const item of tree) {
-      if (match === item.path) {
-        const scriptData = await getFile(item.url);
-        fileData.scripts.push({ "filePath": item.path, "content": scriptData });
-      }
-    }
+  for (const item of items.slice(0, 5)) {
+    const content = await getFile(item.url);
+    if (content) fileData.scripts.push({ filePath: item.path, content });
   }
 
   return fileData;
