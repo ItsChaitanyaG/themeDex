@@ -1,8 +1,15 @@
 import ApiError from "../utils/ApiError.js";
 
+const ghFetch = (url) =>
+  fetch(url, {
+    headers: process.env.GITHUB_TOKEN
+      ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+      : {},
+  });
+
 const analyse = async (owner, repo) => {
 
-  const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+  const repoRes = await ghFetch(`https://api.github.com/repos/${owner}/${repo}`);
 
   if (!repoRes.ok) {
     throw new ApiError(404, "Repository not found");
@@ -39,7 +46,7 @@ const getReadme = async(owner, repo) => {
 
   const url = `https://api.github.com/repos/${owner}/${repo}/readme`;
 
-  const res = await fetch(url);
+  const res = await ghFetch(url);
 
   if (res.status === 404) return null;
   if (!res.ok) {
@@ -55,7 +62,7 @@ const getReadme = async(owner, repo) => {
 const getTree = async (owner, repo, defaultBranch) => {
   const url = `https://api.github.com/repos/${owner}/${repo}/git/trees/${defaultBranch}?recursive=1`
 
-  const res = await fetch(url);
+  const res = await ghFetch(url);
   if (!res.ok) {
     throw new ApiError(res.status, "Failed to fetch tree")
   }
@@ -68,7 +75,7 @@ const getTree = async (owner, repo, defaultBranch) => {
 }
 
 const getFile = async (url) => {
-  const res = await fetch(url);
+  const res = await ghFetch(url);
 
   if (res.status === 404) return null;
   if (!res.ok) {
